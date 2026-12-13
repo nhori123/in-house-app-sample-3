@@ -1,0 +1,7 @@
+{
+  "imports": {
+    "@supabase/supabase-js": "npm:@supabase/supabase-js@2.118.0",
+    "csv-parse": "npm:csv-parse@7.0.3",
+    "csv-parse/sync": "npm:csv-parse@7.0.3/sync"
+  }
+}

@@ -1,0 +1,428 @@
+---
+import "tabulator-tables/dist/css/tabulator.min.css";
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import { APP_ROUTES } from "../../routes.ts";
+import type { Database } from "../../types/database.types.ts";
+
+type SampleInsert = Database["public"]["Tables"]["sample"]["Insert"];
+type RequiredStringSampleInsertField = {
+  [Field in keyof SampleInsert]-?: SampleInsert[Field] extends string ? Field : never;
+}[keyof SampleInsert];
+
+const tableConfig = {
+  tableName: "sample",
+  idField: "id",
+  contentField: "content",
+  idTitle: "ID",
+  contentTitle: "内容",
+  emptyMessage: "データがありません。",
+  // 一覧の1ページに表示する件数は、ここで変更する。
+  pageSize: 10,
+} satisfies {
+  tableName: keyof Database["public"]["Tables"];
+  idField: keyof Database["public"]["Tables"]["sample"]["Row"];
+  contentField: RequiredStringSampleInsertField;
+  idTitle: string;
+  contentTitle: string;
+  emptyMessage: string;
+  pageSize: number;
+};
+
+// CSV一括追加の設定。見出し・上限は、関数側 supabase/functions/sample-import/ の
+// csv-validation.ts・body-reader.ts と同じ値にする（関数が独立に検証するため、変更時は両方を直す）。
+const csvImportConfig = {
+  functionName: "sample-import",
+  header: "内容",
+  // ファイル全体の上限（100 KiB）。
+  maxBytes: 102_400,
+  // 見出しを除くデータの上限件数。
+  maxRecords: 100,
+};
+---
+<BaseLayout>
+  <h2>Sample CRUD 画面</h2>
+  <p>
+    Sampleの一覧と新規作成・編集を行うための画面です。
+  </p>
+
+  <div class="d-flex justify-content-between align-items-center mb-2">
+    <button
+      type="button"
+      class="btn btn-sm btn-outline-primary"
+      title="CSV一括追加パネルを開く"
+      aria-controls="csv-import-panel"
+      data-bs-toggle="offcanvas"
+      data-bs-target="#csv-import-panel"
+    >CSV一括追加</button>
+    <button
+      type="button"
+      class="btn btn-sm btn-primary"
+      title="新規作成パネルを開く"
+      aria-label="新規作成パネルを開く"
+      aria-controls="record-edit-panel"
+      aria-expanded="false"
+      id="open-record-edit-panel"
+      disabled
+    >＋</button>
+  </div>
+
+  <p id="list-loading-status" class="text-body-secondary" role="status" aria-live="polite">
+    読み込み中です。
+  </p>
+  <div id="list-load-error" class="alert alert-danger" role="alert" hidden>
+    <p
+      class="mb-2"
+      id="list-load-error-message"
+      data-load-message="一覧を取得できませんでした。"
+      data-delete-message="削除結果を確認できませんでした。一覧を再読み込みしてください。"
+      data-save-result-unknown-message="保存結果を確認できませんでした。再保存せず、一覧を再読み込みして状態を確認してください。"
+      data-import-result-unknown-message="追加結果を確認できませんでした。再送せず、一覧を再読み込みして状態を確認してください。"
+    >一覧を取得できませんでした。</p>
+    <button type="button" class="btn btn-sm btn-outline-danger" id="retry-list-load">
+      再読み込み
+    </button>
+  </div>
+  <div id="list-auth-error" class="alert alert-warning" role="alert" hidden>
+    <p class="mb-2">セッションを確認できません。再度ログインしてください。</p>
+    <a class="btn btn-sm btn-outline-secondary" href={APP_ROUTES.login}>
+      ログイン画面へ
+    </a>
+  </div>
+  <div
+    id="record-save-success"
+    class="alert alert-success"
+    role="status"
+    aria-live="polite"
+    data-create-message="追加しました。"
+    data-import-message="{count}件を追加しました。"
+    data-update-message="更新しました。"
+    data-delete-message="削除しました。"
+    hidden
+  >
+    追加しました。
+  </div>
+
+  <div
+    id="data-table"
+    aria-label="Sample一覧"
+    aria-busy="true"
+    data-table-name={tableConfig.tableName}
+    data-id-field={tableConfig.idField}
+    data-content-field={tableConfig.contentField}
+    data-id-title={tableConfig.idTitle}
+    data-content-title={tableConfig.contentTitle}
+    data-empty-message={tableConfig.emptyMessage}
+    data-page-size={tableConfig.pageSize}
+    hidden
+  ></div>
+
+  <nav
+    id="list-pagination"
+    class="d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-2 mt-3"
+    aria-label="一覧のページ移動"
+    hidden
+  >
+    <p class="mb-0 text-body-secondary" role="status" aria-live="polite">
+      全<span id="pagination-total-count">0</span>件
+      <span aria-hidden="true">・</span>
+      <span id="pagination-range">0件</span>
+      <span aria-hidden="true">・</span>
+      <span id="pagination-current-page">1</span>/<span id="pagination-total-pages">1</span>ページ
+    </p>
+    <div class="btn-group btn-group-sm" role="group" aria-label="ページ移動操作">
+      <button type="button" class="btn btn-outline-secondary" id="pagination-first">
+        先頭
+      </button>
+      <button type="button" class="btn btn-outline-secondary" id="pagination-previous">
+        前へ
+      </button>
+      <button type="button" class="btn btn-outline-secondary" id="pagination-next">
+        次へ
+      </button>
+      <button type="button" class="btn btn-outline-secondary" id="pagination-last">
+        末尾
+      </button>
+    </div>
+  </nav>
+
+  <div
+    class="offcanvas offcanvas-end"
+    tabindex="-1"
+    id="record-edit-panel"
+    aria-labelledby="record-edit-panel-title"
+    data-bs-backdrop="static"
+    data-bs-keyboard="false"
+    data-bs-scroll="true"
+  >
+    <div class="offcanvas-header">
+      <h2 class="offcanvas-title fs-5" id="record-edit-panel-title">新規作成</h2>
+      <button
+        type="button"
+        class="btn-close"
+        id="request-close-edit-panel"
+        aria-label="閉じる"
+      ></button>
+    </div>
+    <div class="offcanvas-body">
+      <p class="text-body-secondary" id="record-form-status">
+        内容を入力してください。
+      </p>
+      <form
+        id="record-form"
+        aria-describedby="record-form-status"
+        novalidate
+        data-create-title="新規作成"
+        data-edit-title="編集"
+        data-auto-id-label="自動採番"
+        data-create-status="内容を入力してください。"
+        data-edit-status="内容を編集してください。"
+        data-saving-status="保存中です。"
+        data-updating-status="更新中です。"
+        data-saving-button-label="保存中…"
+        data-updating-button-label="更新中…"
+      >
+        <div class="mb-3">
+          <label for="record-id" class="form-label">ID</label>
+          <input
+            type="text"
+            class="form-control"
+            id="record-id"
+            name="id"
+            value="自動採番"
+            readonly
+            disabled
+          />
+        </div>
+        <div class="mb-3">
+          <label for="record-value" class="form-label">内容</label>
+          <textarea
+            class="form-control"
+            id="record-value"
+            name="content"
+            rows="3"
+            aria-describedby="record-value-help record-value-error"
+            disabled
+          ></textarea>
+          <div id="record-value-help" class="form-text">
+            1～200文字。前後の空白は保存時に削除します。
+          </div>
+          <div
+            id="record-value-error"
+            class="text-danger small mt-1"
+            role="alert"
+            hidden
+          >
+            前後の空白を除いて1～200文字で入力してください。
+          </div>
+        </div>
+        <div id="record-save-error" class="alert alert-danger" role="alert" hidden>
+          保存できませんでした。時間をおいて、もう一度保存してください。
+        </div>
+        <div id="record-no-change" class="alert alert-info" role="status" hidden>
+          内容が変更されていません。
+        </div>
+        <div class="d-flex gap-2">
+          <button type="submit" class="btn btn-primary" id="record-save" disabled>
+            保存
+          </button>
+          <button type="button" class="btn btn-outline-secondary" id="request-cancel-edit">
+            キャンセル
+          </button>
+          <button
+            type="button"
+            class="btn btn-outline-danger ms-auto"
+            id="request-delete-record"
+            hidden
+          >削除</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div
+    class="offcanvas offcanvas-end"
+    tabindex="-1"
+    id="csv-import-panel"
+    aria-labelledby="csv-import-panel-title"
+    data-bs-backdrop="static"
+    data-bs-keyboard="false"
+    data-bs-scroll="true"
+    data-function-name={csvImportConfig.functionName}
+    data-header={csvImportConfig.header}
+    data-max-bytes={csvImportConfig.maxBytes}
+    data-max-records={csvImportConfig.maxRecords}
+    data-no-file-message="ファイルが選択されていません。"
+    data-selected-message="ファイルを選択しました。"
+    data-sending-message="送信中です。"
+    data-sending-label="送信中…"
+    data-invalid-file-message="CSVの形式が正しくありません。見出し（内容）、データ1～100件、ファイル100 KiB以下、UTF-8を確認してください。"
+    data-too-large-message="ファイルが大きすぎます。100 KiB以下にしてください。"
+    data-invalid-records-prefix="不備のあるデータ（見出しを除く）："
+    data-invalid-records-suffix="番目。1件も追加していません。修正して選び直してください。"
+    data-forbidden-message="この操作を行う権限がありません。管理者に確認してください。"
+    data-not-saved-message="追加できませんでした。1件も追加されていません。時間をおいて、もう一度お試しください。"
+  >
+    <div class="offcanvas-header">
+      <h2 class="offcanvas-title fs-5" id="csv-import-panel-title">CSV一括追加</h2>
+      <button
+        type="button"
+        class="btn-close"
+        aria-label="閉じる"
+        data-bs-dismiss="offcanvas"
+      ></button>
+    </div>
+    <div class="offcanvas-body">
+      <p id="csv-import-help">
+        1列目の見出しを「内容」にしたCSVファイル（UTF-8）を選んでください。
+        データは1～100件、1件は前後の空白を除いて1～200文字、ファイル全体で100 KiB以下です。
+        1件でも不備があると、1件も追加されません。
+      </p>
+      <form id="csv-import-form" novalidate>
+        <div class="mb-3">
+          <label for="csv-import-file" class="form-label">CSVファイル</label>
+          <input
+            type="file"
+            class="form-control"
+            id="csv-import-file"
+            name="file"
+            accept=".csv,text/csv"
+            aria-describedby="csv-import-help csv-import-status"
+          />
+          <div id="csv-import-status" class="form-text" role="status" aria-live="polite">
+            ファイルが選択されていません。
+          </div>
+        </div>
+        <div class="d-flex gap-2 mb-3">
+          <button type="button" class="btn btn-primary" id="csv-import-submit" disabled>
+            送信
+          </button>
+          <button type="reset" class="btn btn-outline-secondary" id="csv-import-clear">
+            選択を取消
+          </button>
+        </div>
+      </form>
+      <h3 class="fs-6">結果</h3>
+      <div id="csv-import-result" role="status" aria-live="polite"></div>
+    </div>
+  </div>
+
+  <div
+    class="modal fade"
+    id="csv-import-confirmation"
+    tabindex="-1"
+    aria-labelledby="csv-import-confirmation-title"
+    aria-describedby="csv-import-confirmation-description"
+    data-bs-backdrop="static"
+    data-bs-keyboard="false"
+  >
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 class="modal-title fs-5" id="csv-import-confirmation-title">
+            CSVを送信しますか？
+          </h2>
+        </div>
+        <div class="modal-body">
+          <p id="csv-import-confirmation-description" class="mb-0">
+            <span id="csv-import-confirm-count">0</span>件を追加します。1件でも不備があると、1件も追加されません。
+          </p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" id="cancel-csv-import">
+            キャンセル
+          </button>
+          <button type="button" class="btn btn-primary" id="confirm-csv-import">
+            送信する
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div
+    class="modal fade"
+    id="discard-edit-confirmation"
+    tabindex="-1"
+    aria-labelledby="discard-edit-confirmation-title"
+    aria-describedby="discard-edit-confirmation-description"
+    data-bs-backdrop="static"
+    data-bs-keyboard="false"
+  >
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 class="modal-title fs-5" id="discard-edit-confirmation-title">
+            編集をやめますか？
+          </h2>
+        </div>
+        <div class="modal-body">
+          <p id="discard-edit-confirmation-description" class="mb-0">
+            入力中の内容がある場合は破棄されます。
+          </p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" id="continue-editing">
+            編集を続ける
+          </button>
+          <button type="button" class="btn btn-danger" id="discard-editing">
+            破棄して閉じる
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div
+    class="modal fade"
+    id="delete-record-confirmation"
+    tabindex="-1"
+    aria-labelledby="delete-record-confirmation-title"
+    aria-describedby="delete-record-confirmation-description"
+    data-bs-backdrop="static"
+    data-bs-keyboard="false"
+  >
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 class="modal-title fs-5" id="delete-record-confirmation-title">
+            この行を削除しますか？
+          </h2>
+        </div>
+        <div class="modal-body">
+          <p
+            id="delete-record-confirmation-description"
+            data-confirm-message="この操作は取り消せません。未保存の編集内容も破棄されます。"
+            data-deleting-message="削除中です。"
+          >
+            この操作は取り消せません。未保存の編集内容も破棄されます。
+          </p>
+          <dl class="mb-0">
+            <dt>ID</dt>
+            <dd id="delete-record-id"></dd>
+            <dt>内容</dt>
+            <dd
+              id="delete-record-value"
+              class="border rounded p-2 mb-0 text-break"
+              style="white-space: pre-wrap;"
+            ></dd>
+          </dl>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" id="cancel-delete-record">
+            キャンセル
+          </button>
+          <button
+            type="button"
+            class="btn btn-danger"
+            id="confirm-delete-record"
+            data-deleting-label="削除中…"
+          >
+            削除する
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</BaseLayout>
+
+<script src="../../features/sample/client.ts"></script>

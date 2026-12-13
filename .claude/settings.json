@@ -1,0 +1,28 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__Astro_docs__search_astro_docs",
+      "mcp__Cloudflare_docs__search_cloudflare_documentation",
+      "mcp__Microsoft_Learn__microsoft_docs_search"
+    ],
+    "deny": [
+      "Bash(npm install:*)",
+      "Bash(npm i:*)",
+      "Bash(npm uninstall:*)",
+      "Bash(npm update:*)",
+      "Bash(npm ci:*)",
+      "Bash(npm init:*)",
+      "Bash(npm create:*)",
+      "Bash(npx create-:*)",
+      "Bash(yarn add:*)",
+      "Bash(yarn install:*)",
+      "Bash(pnpm add:*)",
+      "Bash(pnpm install:*)",
+      "Bash(git:*)",
+      "Edit(package.json)",
+      "Write(package.json)",
+      "Edit(package-lock.json)",
+      "Write(package-lock.json)"
+    ]
+  }
+}

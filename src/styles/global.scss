@@ -1,0 +1,35 @@
+
+// BootstrapのSCSSを読み込む
+@import "bootstrap/scss/bootstrap";
+
+// Tabulator：ダークモード対応
+[data-bs-theme="dark"] .tabulator {
+  background-color: var(--bs-body-bg);
+  color: var(--bs-body-color);
+  border-color: var(--bs-border-color);
+}
+
+[data-bs-theme="dark"] .tabulator .tabulator-header,
+[data-bs-theme="dark"] .tabulator .tabulator-col {
+  background-color: var(--bs-secondary-bg);
+  color: var(--bs-body-color);
+  border-color: var(--bs-border-color);
+}
+
+[data-bs-theme="dark"] .tabulator .tabulator-row {
+  background-color: var(--bs-body-bg);
+  color: var(--bs-body-color);
+  border-color: var(--bs-border-color);
+}
+
+[data-bs-theme="dark"] .tabulator .tabulator-row.tabulator-row-even {
+  background-color: var(--bs-tertiary-bg);
+}
+
+[data-bs-theme="dark"] .tabulator .tabulator-row:hover {
+  background-color: var(--bs-secondary-bg);
+}
+
+[data-bs-theme="dark"] .tabulator .tabulator-cell {
+  border-color: var(--bs-border-color);
+}

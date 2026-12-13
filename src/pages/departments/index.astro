@@ -1,0 +1,570 @@
+---
+import "tabulator-tables/dist/css/tabulator.min.css";
+import BaseLayout from "../../layouts/BaseLayout.astro";
+
+import { APP_ROUTES } from "../../routes.ts";
+import type { ListFields } from "../../features/departments/client.ts";
+
+const listFields = {
+  key: "id",
+  label: "name",
+  parentKey: "parent_id",
+  order: "sort_order",
+} satisfies ListFields;
+---
+<BaseLayout>
+  <h2>部署管理</h2>
+
+  <section id="organization-preview" aria-labelledby="organization-list-title">
+    <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+      <h3 id="organization-list-title" class="h5 mb-0">全社</h3>
+      <button
+        type="button"
+        class="btn btn-sm btn-primary"
+        title="新規作成パネルを開く"
+        aria-label="新規作成パネルを開く"
+        data-open
+        aria-controls="organization-edit-panel"
+        disabled
+      >＋</button>
+    </div>
+
+    <p
+      class="text-body-secondary"
+      role="status"
+      data-status
+      data-loading-message="読み込み中です。"
+      data-empty-message="登録されている部署はありません。"
+    >読み込み中です。</p>
+    <div class="alert alert-danger" data-load-error hidden>
+      <p
+        class="mb-2"
+        role="alert"
+        data-error-message
+        data-list-message="部署一覧を取得できませんでした。"
+        data-create-unknown-message="追加結果を確認できませんでした。再送信せず、一覧を再読み込みして確認してください。"
+        data-update-unknown-message="更新結果を確認できませんでした。再送信せず、一覧を再読み込みして確認してください。"
+        data-delete-unknown-message="削除結果を確認できませんでした。再送信せず、一覧を再読み込みして確認してください。"
+      >部署一覧を取得できませんでした。</p>
+      <button type="button" class="btn btn-sm btn-outline-danger" data-retry>再読み込み</button>
+    </div>
+    <p
+      class="alert alert-success"
+      role="status"
+      data-save-success
+      data-create-message="部署を追加しました。"
+      data-update-message="部署を更新しました。"
+      data-delete-message="部署を削除しました。"
+      hidden
+    >部署を追加しました。</p>
+    <div class="alert alert-warning" data-auth-error hidden>
+      <p class="mb-2" role="alert">セッションを確認できません。再度ログインしてください。</p>
+      <a class="btn btn-sm btn-outline-secondary" href={APP_ROUTES.login}>ログイン画面へ</a>
+    </div>
+
+    <div
+      data-tree
+      aria-busy="true"
+      data-table-name="departments"
+      data-key-field={listFields.key}
+      data-label-field={listFields.label}
+      data-parent-key-field={listFields.parentKey}
+      data-order-field={listFields.order}
+      data-key-title="ID"
+      data-label-title="部署名"
+      data-order-title="表示順"
+      data-expand-label="配下の部署を展開"
+      data-collapse-label="配下の部署を折りたたむ"
+      aria-label="部署一覧"
+    ></div>
+
+    <div
+      class="offcanvas offcanvas-end"
+      tabindex="-1"
+      id="organization-edit-panel"
+      aria-labelledby="organization-edit-title"
+      data-bs-backdrop="static"
+      data-bs-keyboard="false"
+      data-bs-scroll="true"
+      data-panel
+    >
+      <div class="offcanvas-header">
+        <h2
+          class="offcanvas-title fs-5"
+          id="organization-edit-title"
+          data-title
+          data-create-title="新規作成"
+          data-edit-title="編集"
+        >新規作成</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="閉じる"></button>
+      </div>
+      <div class="offcanvas-body">
+        <form data-form novalidate>
+          <fieldset data-inputs>
+            <div class="mb-3">
+              <label for="organization-row-key" class="form-label">ID</label>
+              <input
+                type="text"
+                class="form-control"
+                id="organization-row-key"
+                data-key
+                data-auto-key-label="自動採番"
+                readonly
+              />
+            </div>
+            <div class="mb-3">
+              <label for="organization-row-label" class="form-label">部署名</label>
+              <input type="text" class="form-control" id="organization-row-label" data-label
+                aria-describedby="organization-label-error" required />
+              <p class="invalid-feedback" id="organization-label-error">
+                部署名を1～100文字で入力してください。先頭と末尾に空白は使えません。
+              </p>
+            </div>
+            <div class="mb-3">
+              <label for="organization-parent" class="form-label">親部署</label>
+              <select class="form-select" id="organization-parent" data-parent
+                aria-describedby="organization-parent-help organization-parent-error">
+                <option value="">親なし（最上位）</option>
+              </select>
+              <p class="form-text mb-0" id="organization-parent-help">
+                部署は最大3階層です。
+              </p>
+              <p class="invalid-feedback" id="organization-parent-error">親部署を選び直してください。</p>
+            </div>
+            <div class="mb-3">
+              <label for="organization-row-order" class="form-label">表示順</label>
+              <input type="number" class="form-control" id="organization-row-order" min="0" step="1" data-order
+                aria-describedby="organization-order-error" required />
+              <p class="invalid-feedback" id="organization-order-error">表示順を0～2,147,483,647の整数で入力してください。</p>
+            </div>
+          </fieldset>
+          <p
+            class="alert alert-danger"
+            role="alert"
+            data-save-error
+            data-create-message="部署を追加できませんでした。親部署や入力内容を確認してください。"
+            data-update-message="部署を更新できませんでした。親部署や入力内容を確認してください。"
+            data-delete-message="部署を削除できませんでした。配下に部署が残っていないか確認してください。"
+            hidden
+          >
+            部署を追加できませんでした。親部署や入力内容を確認してください。
+          </p>
+          <p class="alert alert-info" role="status" data-no-change hidden>内容が変更されていません。</p>
+          <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-primary" data-save disabled>保存</button>
+            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="offcanvas">キャンセル</button>
+            <button type="button" class="btn btn-outline-danger ms-auto" data-delete disabled hidden>削除</button>
+          </div>
+        </form>
+      </div>
+    </div>
+    <div
+      class="modal"
+      id="organization-delete-confirmation"
+      tabindex="-1"
+      aria-labelledby="organization-delete-title"
+      aria-describedby="organization-delete-description"
+      data-bs-backdrop="static"
+      data-bs-keyboard="false"
+      data-delete-confirmation
+    >
+      <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h2 class="modal-title fs-5" id="organization-delete-title">この部署を削除しますか？</h2>
+          </div>
+          <div class="modal-body">
+            <p id="organization-delete-description">
+              この操作は取り消せません。未保存の編集内容も破棄されます。
+              <br />
+              この部署に所属しているユーザーがいる場合、削除後は未所属になります。
+            </p>
+            <dl class="mb-0">
+              <dt>ID</dt>
+              <dd data-delete-key></dd>
+              <dt>部署名</dt>
+              <dd class="mb-0 text-break" data-delete-label></dd>
+            </dl>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline-secondary" data-cancel-delete>キャンセル</button>
+            <button type="button" class="btn btn-danger" data-confirm-delete>削除する</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</BaseLayout>
+
+<script>
+  import { Modal, Offcanvas } from "bootstrap";
+  import { TabulatorFull as Tabulator } from "tabulator-tables";
+
+  import { createSupabaseBrowserClient } from "../../lib/supabase/client.ts";
+  import {
+    createDepartment,
+    deleteDepartment,
+    loadDepartmentList,
+    updateDepartment,
+    type DepartmentNode,
+    type ListFields,
+  } from "../../features/departments/client.ts";
+
+  const preview = document.querySelector<HTMLElement>("#organization-preview")!;
+  const tree = preview.querySelector<HTMLElement>("[data-tree]")!;
+  const statusMessage = preview.querySelector<HTMLElement>("[data-status]")!;
+  const loadError = preview.querySelector<HTMLElement>("[data-load-error]")!;
+  const loadErrorMessage = loadError.querySelector<HTMLElement>("[data-error-message]")!;
+  const saveSuccess = preview.querySelector<HTMLElement>("[data-save-success]")!;
+  const authError = preview.querySelector<HTMLElement>("[data-auth-error]")!;
+  const retryButton = preview.querySelector<HTMLButtonElement>("[data-retry]")!;
+  const panel = preview.querySelector<HTMLElement>("[data-panel]")!;
+  const openButton = preview.querySelector<HTMLButtonElement>("[data-open]")!;
+  const panelTitle = panel.querySelector<HTMLElement>("[data-title]")!;
+  const keyInput = panel.querySelector<HTMLInputElement>("[data-key]")!;
+  const labelInput = panel.querySelector<HTMLInputElement>("[data-label]")!;
+  const parentInput = panel.querySelector<HTMLSelectElement>("[data-parent]")!;
+  const orderInput = panel.querySelector<HTMLInputElement>("[data-order]")!;
+  const deleteButton = panel.querySelector<HTMLButtonElement>("[data-delete]")!;
+  const form = panel.querySelector<HTMLFormElement>("[data-form]")!;
+  const inputs = form.querySelector<HTMLFieldSetElement>("[data-inputs]")!;
+  const saveButton = form.querySelector<HTMLButtonElement>("[data-save]")!;
+  const saveError = form.querySelector<HTMLElement>("[data-save-error]")!;
+  const noChange = form.querySelector<HTMLElement>("[data-no-change]")!;
+  const dismissButtons = panel.querySelectorAll<HTMLButtonElement>('[data-bs-dismiss="offcanvas"]');
+  const confirmationElement = preview.querySelector<HTMLElement>("[data-delete-confirmation]")!;
+  const confirmationKey = confirmationElement.querySelector<HTMLElement>("[data-delete-key]")!;
+  const confirmationLabel = confirmationElement.querySelector<HTMLElement>("[data-delete-label]")!;
+  const cancelDelete = confirmationElement.querySelector<HTMLButtonElement>("[data-cancel-delete]")!;
+  const confirmDelete = confirmationElement.querySelector<HTMLButtonElement>("[data-confirm-delete]")!;
+
+  const offcanvas = Offcanvas.getOrCreateInstance(panel);
+  const deleteConfirmation = Modal.getOrCreateInstance(confirmationElement);
+  const supabase = createSupabaseBrowserClient();
+  const listRequest = new AbortController();
+  let loading = false;
+  let listReady = false;
+  let selectedDepartment: DepartmentNode | undefined;
+  let saving = false;
+  const departmentKeys = new Set<number>();
+
+  const tableName = tree.dataset.tableName as "departments";
+  const fields: ListFields = {
+    key: tree.dataset.keyField as ListFields["key"],
+    label: tree.dataset.labelField as ListFields["label"],
+    parentKey: tree.dataset.parentKeyField as ListFields["parentKey"],
+    order: tree.dataset.orderField as ListFields["order"],
+  };
+  const columns = Object.values(fields).join(",");
+  let panelOpener: HTMLElement = openButton;
+
+  function openPanel(opener: HTMLElement, row?: DepartmentNode) {
+    if (!listReady || saving) return;
+    panelOpener = opener;
+    // 更新対象と比較元の値を保持する。表示名は対象行の識別に使わない。
+    selectedDepartment = row;
+    setFieldErrors();
+    saveError.hidden = true;
+    noChange.hidden = true;
+    saveButton.disabled = false;
+    panelTitle.textContent = (row ? panelTitle.dataset.editTitle : panelTitle.dataset.createTitle)!;
+    keyInput.value = row ? String(row.key) : keyInput.dataset.autoKeyLabel!;
+    labelInput.value = row?.label ?? "";
+    parentInput.value = row?.parentKey == null ? "" : String(row.parentKey);
+    orderInput.value = row ? String(row.order) : "";
+    deleteButton.hidden = row === undefined;
+    deleteButton.disabled = row === undefined;
+    offcanvas.show();
+  }
+
+  openButton.addEventListener("click", () => openPanel(openButton));
+  panel.addEventListener("hidden.bs.offcanvas", () => panelOpener.focus());
+
+  function makeTreeButton(label: string, symbol: string) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "btn btn-sm btn-outline-secondary py-0 px-1 me-1";
+    button.setAttribute("aria-label", label);
+    button.textContent = symbol;
+    return button;
+  }
+
+  const table = new Tabulator(tree, {
+    data: [],
+    index: "key",
+    layout: "fitColumns",
+    dataTree: true,
+    dataTreeChildField: "children",
+    dataTreeStartExpanded: true,
+    dataTreeElementColumn: "label",
+    dataTreeExpandElement: makeTreeButton(tree.dataset.expandLabel!, "+"),
+    dataTreeCollapseElement: makeTreeButton(tree.dataset.collapseLabel!, "−"),
+    columnDefaults: { headerSort: false },
+    columns: [
+      {
+        title: tree.dataset.labelTitle!,
+        field: "label",
+        minWidth: 160,
+        formatter: (cell) => {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "btn btn-link p-0 align-baseline text-start";
+          button.textContent = cell.getValue();
+          button.addEventListener("click", (event) => {
+            event.stopPropagation();
+            openPanel(button, cell.getRow().getData() as DepartmentNode);
+          });
+          return button;
+        },
+      },
+      { title: tree.dataset.keyTitle!, field: "key", width: 64, formatter: "plaintext" },
+      { title: tree.dataset.orderTitle!, field: "order", width: 88, formatter: "plaintext" },
+    ],
+  });
+
+  table.on("rowClick", (_event, row) => {
+    const labelButton = row.getCell("label").getElement().querySelector<HTMLButtonElement>("button.btn-link");
+    openPanel(labelButton ?? openButton, row.getData() as DepartmentNode);
+  });
+  function resetList() {
+    listReady = false;
+    selectedDepartment = undefined;
+    saveButton.disabled = true;
+    deleteButton.disabled = true;
+    openButton.disabled = true;
+    departmentKeys.clear();
+    parentInput.options.length = 1;
+    keyInput.value = "";
+    labelInput.value = "";
+    orderInput.value = "";
+    deleteConfirmation.hide();
+    offcanvas.hide();
+    table.clearData();
+  }
+
+  function requireLogin() {
+    listRequest.abort();
+    resetList();
+    statusMessage.hidden = true;
+    loadError.hidden = true;
+    saveSuccess.hidden = true;
+    authError.hidden = false;
+    tree.setAttribute("aria-busy", "false");
+  }
+
+  async function loadList() {
+    if (loading || listRequest.signal.aborted) return;
+
+    loading = true;
+    resetList();
+    loadError.hidden = true;
+    loadErrorMessage.textContent = loadErrorMessage.dataset.listMessage!;
+    statusMessage.textContent = statusMessage.dataset.loadingMessage!;
+    statusMessage.hidden = false;
+    tree.setAttribute("aria-busy", "true");
+
+    try {
+      const { data, error } = await supabase.auth.getSession();
+      if (listRequest.signal.aborted) return;
+      if (error && error.name !== "AuthSessionMissingError") {
+        loadError.hidden = false;
+        return;
+      }
+      if (!data.session) {
+        requireLogin();
+        return;
+      }
+
+      const result = await loadDepartmentList(
+        (offset) => supabase
+          .from(tableName)
+          .select(columns, { count: "exact" })
+          .order(fields.key, { ascending: true })
+          .range(offset, offset + 999)
+          .abortSignal(listRequest.signal),
+        fields,
+      );
+
+      if (listRequest.signal.aborted) return;
+      if (result.kind !== "success") {
+        if (result.kind === "auth-error") requireLogin();
+        else loadError.hidden = false;
+        return;
+      }
+      await table.setData(result.roots);
+      if (listRequest.signal.aborted) return;
+      for (const { key, path } of result.options) {
+        departmentKeys.add(key);
+        parentInput.add(new Option(`${path}（ID ${key}）`, String(key)));
+      }
+      listReady = true;
+      openButton.disabled = false;
+      statusMessage.textContent = statusMessage.dataset.emptyMessage!;
+    } catch {
+      if (!listRequest.signal.aborted) {
+        resetList();
+        loadError.hidden = false;
+      }
+    } finally {
+      loading = false;
+      tree.setAttribute("aria-busy", "false");
+      statusMessage.hidden = !listReady || parentInput.options.length > 1;
+    }
+  }
+
+  function setFieldErrors(errors = { label: false, parentKey: false, order: false }) {
+    const fields = [
+      { input: labelInput, invalid: errors.label },
+      { input: parentInput, invalid: errors.parentKey },
+      { input: orderInput, invalid: errors.order },
+    ];
+    for (const { input, invalid } of fields) {
+      input.classList.toggle("is-invalid", invalid);
+      input.setAttribute("aria-invalid", String(invalid));
+    }
+    fields.find(({ invalid }) => invalid)?.input.focus();
+  }
+
+  function setSaving(value: boolean) {
+    saving = value;
+    inputs.disabled = value;
+    saveButton.disabled = value || !listReady;
+    deleteButton.disabled = value || !listReady || !selectedDepartment;
+    form.setAttribute("aria-busy", String(value));
+    for (const button of dismissButtons) button.disabled = value;
+  }
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!listReady || saving || listRequest.signal.aborted) return;
+
+    saveSuccess.hidden = true;
+    saveError.hidden = true;
+    noChange.hidden = true;
+    setFieldErrors();
+    setSaving(true);
+    const selected = selectedDepartment;
+    const input = { label: labelInput.value, parentKey: parentInput.value, order: orderInput.value };
+    const result = selected
+      ? await updateDepartment(selected, input, fields, (payload) => supabase.from(tableName)
+        .update(payload).abortSignal(listRequest.signal))
+      : await createDepartment(input, fields, departmentKeys, (payload) => supabase.from(tableName)
+        .insert(payload).select(fields.key).abortSignal(listRequest.signal));
+    setSaving(false);
+    if (listRequest.signal.aborted) return;
+
+    switch (result.kind) {
+      case "invalid":
+        setFieldErrors(result.fields);
+        break;
+      case "unchanged":
+        noChange.hidden = false;
+        break;
+      case "rejected":
+        saveError.textContent = (selected ? saveError.dataset.updateMessage : saveError.dataset.createMessage)!;
+        saveError.hidden = false;
+        break;
+      case "auth-error":
+        requireLogin();
+        break;
+      case "unknown":
+        resetList();
+        statusMessage.hidden = true;
+        loadErrorMessage.textContent = (selected
+          ? loadErrorMessage.dataset.updateUnknownMessage
+          : loadErrorMessage.dataset.createUnknownMessage)!;
+        loadError.hidden = false;
+        break;
+      case "confirmed":
+        // 親の変更は選択行の子孫にも影響するため、一覧全体を取得し直す。
+        await loadList();
+        if (!listRequest.signal.aborted) {
+          saveSuccess.textContent = (selected ? saveSuccess.dataset.updateMessage : saveSuccess.dataset.createMessage)!;
+          saveSuccess.hidden = false;
+        }
+        break;
+    }
+  });
+
+  deleteButton.addEventListener("click", () => {
+    if (!listReady || saving || !selectedDepartment || listRequest.signal.aborted) return;
+
+    // 入力途中の名前ではなく、保存済みの対象行を確認画面へ表示する。
+    confirmationKey.textContent = String(selectedDepartment.key);
+    confirmationLabel.textContent = selectedDepartment.label;
+    deleteConfirmation.show();
+  });
+  confirmationElement.addEventListener("shown.bs.modal", () => cancelDelete.focus());
+  confirmationElement.addEventListener("hidden.bs.modal", () => {
+    confirmationKey.textContent = "";
+    confirmationLabel.textContent = "";
+    if (listReady && selectedDepartment) deleteButton.focus();
+  });
+
+  async function handleDelete(confirmed: boolean) {
+    const selected = selectedDepartment;
+    if (!listReady || saving || !selected || listRequest.signal.aborted) return;
+
+    if (confirmed) {
+      saveSuccess.hidden = true;
+      saveError.hidden = true;
+      noChange.hidden = true;
+      setSaving(true);
+      cancelDelete.disabled = true;
+      confirmDelete.disabled = true;
+      confirmationElement.setAttribute("aria-busy", "true");
+    }
+
+    const result = await deleteDepartment(selected.key, confirmed, fields.key, () =>
+      supabase.from(tableName).delete().abortSignal(listRequest.signal),
+    );
+    if (confirmed) {
+      setSaving(false);
+      cancelDelete.disabled = false;
+      confirmDelete.disabled = false;
+      confirmationElement.setAttribute("aria-busy", "false");
+    }
+    if (listRequest.signal.aborted) return;
+
+    deleteConfirmation.hide();
+    switch (result.kind) {
+      case "cancelled":
+        break;
+      case "rejected":
+        saveError.textContent = saveError.dataset.deleteMessage!;
+        saveError.hidden = false;
+        break;
+      case "auth-error":
+        requireLogin();
+        break;
+      case "unknown":
+        resetList();
+        statusMessage.hidden = true;
+        loadErrorMessage.textContent = loadErrorMessage.dataset.deleteUnknownMessage!;
+        loadError.hidden = false;
+        retryButton.focus();
+        break;
+      case "confirmed":
+        // 対象IDの削除を確認してから、親候補を含めて一覧を再取得する。
+        await loadList();
+        if (!listRequest.signal.aborted) {
+          saveSuccess.textContent = saveSuccess.dataset.deleteMessage!;
+          saveSuccess.hidden = false;
+          if (listReady) openButton.focus();
+          else retryButton.focus();
+        }
+        break;
+    }
+  }
+
+  cancelDelete.addEventListener("click", () => void handleDelete(false));
+  confirmDelete.addEventListener("click", () => void handleDelete(true));
+
+  table.on("tableBuilt", () => {
+    supabase.auth.onAuthStateChange((event) => {
+      if (event === "SIGNED_OUT") requireLogin();
+    });
+    void loadList();
+  });
+  retryButton.addEventListener("click", () => void loadList());
+</script>

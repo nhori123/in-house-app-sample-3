@@ -1,0 +1,41 @@
+---
+import "../../styles/global.scss";
+import ThemeToggle from "../../components/ThemeToggle.astro";
+import Footer from "../../components/Footer.astro";
+import { SITE_TITLE } from "../../consts.ts";
+import { APP_ROUTES } from "../../routes.ts";
+---
+
+<!-- html lang="ja" data-bs-theme="dark" -->
+<html lang="ja">
+	<head>
+		<meta charset="utf-8" />
+    <meta name="robots" content="noindex, nofollow">
+		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+		<link rel="icon" href="/favicon.ico" />
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+		<meta name="generator" content={Astro.generator} />
+		<title>{SITE_TITLE}</title>
+	</head>
+	<body>
+    <main class="container">
+      <div class="row justify-content-center">
+        <div class="col-12 col-sm-8 col-md-5 col-lg-4">
+          <div class="d-flex justify-content-center align-items-center gap-5 my-4">
+            <div class="d-inline-flex align-items-center">
+              <img src="/logo.webp" alt="Logo" width="40" class="d-inline-block align-text-top me-2" />
+              <h1 class="fs-2 fw-bold mb-0">{SITE_TITLE}</h1>
+            </div>
+            <ThemeToggle />
+          </div>
+          <form method="POST" action={APP_ROUTES.authLogin}>
+            <div class="text-center">
+              <button type="submit" class="btn btn-primary w-50">Login</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </main>
+    <Footer />
+	</body>
+</html>

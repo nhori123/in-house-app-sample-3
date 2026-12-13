@@ -1,0 +1,17 @@
+# Supabase の設定（Edge Functions の配備に使う最小構成）
+#
+# - 実際のプロジェクトID・URL・キー・許可オリジンは、このファイルに書かない。
+#   許可オリジンは Supabase の関数の環境設定（Secrets）の ALLOWED_ORIGIN に1件だけ指定する。
+# - DB の SQL は SQL/ フォルダーで管理し、ここでは扱わない（マイグレーション・Storage 等は未設定）。
+# - [functions.<名前>] に書いた関数だけが GitHub 連携で配備される。
+
+# ローカルで Supabase を扱うときの識別名。本物のプロジェクトIDではない。
+project_id = "in-house-app-test"
+
+[functions.sample-import]
+enabled = true
+# 関数の入口で、利用者のトークンの署名と期限をプラットフォームが先に検証する。無効にしない。
+verify_jwt = true
+# entrypoint と import_map は既定値を使う。
+#   entrypoint: supabase/functions/sample-import/index.ts
+#   import_map: supabase/functions/sample-import/deno.json

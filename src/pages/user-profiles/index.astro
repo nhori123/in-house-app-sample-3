@@ -1,0 +1,850 @@
+---
+import "tabulator-tables/dist/css/tabulator.min.css";
+import BaseLayout from "../../layouts/BaseLayout.astro";
+
+import { APP_ROUTES } from "../../routes.ts";
+import type { Database } from "../../types/database.types.ts";
+import type { ListFields as DepartmentListFields } from "../../features/departments/client.ts";
+import type { AccessStateFields, ListFields } from "../../features/user-profiles/client.ts";
+
+type ViewName = keyof Database["public"]["Views"];
+
+const viewName: ViewName = "user_profiles_with_access";
+const tableName: keyof Database["public"]["Tables"] = "user_profiles";
+const accessTableName: keyof Database["public"]["Tables"] = "user_access";
+const accessFields = { key: "user_id", active: "is_active" } satisfies AccessStateFields;
+const listFields = {
+  key: "user_id",
+  label: "display_name",
+  email: "email",
+  order: "sort_order",
+  departmentKey: "department_id",
+  active: "is_active",
+} satisfies Record<keyof ListFields, keyof Database["public"]["Views"]["user_profiles_with_access"]["Row"]>;
+const departmentSortField = "department_sort_key" satisfies keyof Database["public"]["Views"][typeof viewName]["Row"];
+const departmentTableName: keyof Database["public"]["Tables"] = "departments";
+const departmentFields = {
+  key: "id",
+  label: "name",
+  parentKey: "parent_id",
+  order: "sort_order",
+} satisfies DepartmentListFields;
+
+// 一覧の1ページに表示する件数は、ここで変更する。
+const pageSize = 10;
+---
+<BaseLayout>
+  <h2>ユーザー管理</h2>
+  <p>
+    利用者名簿の一覧と編集を行うための画面です。
+  </p>
+
+  <section id="user-profile-list" aria-label="利用者名簿">
+    <div class="d-flex flex-wrap align-items-center gap-3 mb-2">
+      <button
+        type="button"
+        class="btn btn-sm btn-outline-secondary"
+        title="再読み込み"
+        aria-label="再読み込み"
+        data-reload
+        disabled
+      >↻</button>
+      <div class="btn-group btn-group-sm" role="group" aria-label="一覧の切り替え">
+        <button type="button" class="btn btn-outline-primary active" data-list="normal" aria-pressed="true">
+          有効ユーザー
+        </button>
+        <button type="button" class="btn btn-outline-primary" data-list="invalid" aria-pressed="false">
+          無効ユーザー
+        </button>
+      </div>
+    </div>
+
+    <p class="text-body-secondary" role="status" data-loading>読み込み中です。</p>
+    <div class="alert alert-danger" role="alert" data-load-error hidden>
+      <p
+        class="mb-2"
+        data-load-error-message
+        data-load-message="一覧を取得できませんでした。"
+        data-department-load-message="部署一覧を取得できませんでした。"
+        data-department-missing-message="所属部署を確認できない行があります。"
+        data-save-unknown-message="保存結果を確認できませんでした。再保存せず、一覧を再読み込みして状態を確認してください。"
+      >一覧を取得できませんでした。</p>
+      <button type="button" class="btn btn-sm btn-outline-danger" data-retry>再読み込み</button>
+    </div>
+    <div class="alert alert-warning" role="alert" data-auth-error hidden>
+      <p class="mb-2">セッションを確認できません。再度ログインしてください。</p>
+      <a class="btn btn-sm btn-outline-secondary" href={APP_ROUTES.login}>ログイン画面へ</a>
+    </div>
+    <p class="alert alert-success" role="status" data-save-success hidden>更新しました。</p>
+    <p class="alert alert-success" role="status" data-state-success hidden>利用状態を変更しました。</p>
+    <p class="alert alert-warning" role="alert" data-state-refresh-error hidden>
+      状態変更は完了しました。一覧の再読み込みが必要です。
+    </p>
+
+    <div
+      data-table
+      aria-busy="true"
+      data-view-name={viewName}
+      data-table-name={tableName}
+      data-key-field={listFields.key}
+      data-label-field={listFields.label}
+      data-email-field={listFields.email}
+      data-order-field={listFields.order}
+      data-department-field={listFields.departmentKey}
+      data-active-field={listFields.active}
+      data-department-sort-field={departmentSortField}
+      data-department-table-name={departmentTableName}
+      data-department-key-field={departmentFields.key}
+      data-department-label-field={departmentFields.label}
+      data-department-parent-field={departmentFields.parentKey}
+      data-department-order-field={departmentFields.order}
+      data-key-title="ID"
+      data-label-title="表示名"
+      data-email-title="メール"
+      data-order-title="表示順"
+      data-department-title="所属部署"
+      data-state-title="状態"
+      data-unset-label="未設定"
+      data-unassigned-label="未所属"
+      data-active-label="有効"
+      data-inactive-label="停止"
+      data-missing-label="状態未登録"
+      data-empty-message="データがありません。"
+      data-page-size={pageSize}
+      hidden
+    ></div>
+
+    <nav
+      class="d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-2 mt-3"
+      aria-label="一覧のページ移動"
+      data-pagination
+      hidden
+    >
+      <p class="mb-0 text-body-secondary" role="status">
+        全<span data-total-count>0</span>件
+        <span aria-hidden="true">・</span>
+        <span data-range>0件</span>
+        <span aria-hidden="true">・</span>
+        <span data-current-page>1</span>/<span data-total-pages>1</span>ページ
+      </p>
+      <div class="btn-group btn-group-sm" role="group" aria-label="ページ移動操作">
+        <button type="button" class="btn btn-outline-secondary" data-first>先頭</button>
+        <button type="button" class="btn btn-outline-secondary" data-previous>前へ</button>
+        <button type="button" class="btn btn-outline-secondary" data-next>次へ</button>
+        <button type="button" class="btn btn-outline-secondary" data-last>末尾</button>
+      </div>
+    </nav>
+  </section>
+
+  <div
+    class="offcanvas offcanvas-end"
+    tabindex="-1"
+    id="user-profile-edit-panel"
+    aria-labelledby="user-profile-edit-title"
+    data-bs-backdrop="static"
+    data-bs-keyboard="false"
+    data-bs-scroll="true"
+    data-current-user-id={Astro.locals.userId}
+    data-access-table-name={accessTableName}
+    data-access-key-field={accessFields.key}
+    data-access-active-field={accessFields.active}
+  >
+    <div class="offcanvas-header">
+      <h2 class="offcanvas-title fs-5" id="user-profile-edit-title">編集</h2>
+      <button type="button" class="btn-close" aria-label="閉じる" data-request-close></button>
+    </div>
+    <div class="offcanvas-body">
+      <p
+        class="text-body-secondary"
+        data-form-status
+        data-edit-status="内容を編集してください。"
+        data-updating-status="更新中です。"
+      >内容を編集してください。</p>
+      <form data-form novalidate>
+        <fieldset data-inputs>
+          <div class="mb-3">
+            <label for="user-profile-key" class="form-label">ID</label>
+            <input type="text" class="form-control" id="user-profile-key" data-key readonly />
+          </div>
+          <div class="mb-3">
+            <label for="user-profile-label" class="form-label">
+              表示名 <span class="small text-body-secondary ms-2">編集可</span>
+            </label>
+            <input type="text" class="form-control" id="user-profile-label" data-label autocomplete="off"
+              aria-describedby="user-profile-label-help user-profile-label-error" />
+            <p class="form-text mb-0" id="user-profile-label-help">
+              100文字以内。前後の空白は保存時に削除します。空欄で保存すると未設定になります。
+            </p>
+            <p class="invalid-feedback" id="user-profile-label-error">表示名は100文字以内で入力してください。</p>
+          </div>
+          <div class="mb-3">
+            <label for="user-profile-email" class="form-label">メール</label>
+            <input type="text" class="form-control" id="user-profile-email" data-email readonly />
+          </div>
+          <div class="mb-3">
+            <label for="user-profile-order" class="form-label">
+              表示順 <span class="small text-body-secondary ms-2">編集可</span>
+            </label>
+            <input type="number" class="form-control" id="user-profile-order" min="0" step="1" data-order
+              aria-describedby="user-profile-order-help user-profile-order-error" />
+            <p class="form-text mb-0" id="user-profile-order-help">空欄で保存すると未設定になります。</p>
+            <p class="invalid-feedback" id="user-profile-order-error">表示順を0～2,147,483,647の整数で入力してください。</p>
+          </div>
+          <div class="mb-3">
+            <label for="user-profile-department" class="form-label">
+              所属部署 <span class="small text-body-secondary ms-2">編集可</span>
+            </label>
+            <select id="user-profile-department" class="form-select" data-department
+              aria-describedby="user-profile-department-error"></select>
+            <p class="invalid-feedback" id="user-profile-department-error">一覧から所属部署を選択してください。</p>
+          </div>
+          <div class="mb-3">
+            <label for="user-profile-state" class="form-label">状態</label>
+            <div class="input-group">
+              <input type="text" class="form-control" id="user-profile-state" data-state readonly />
+              <button type="button" class="btn btn-outline-secondary" title="利用状態を変更"
+                data-open-state-confirmation disabled>状態変更</button>
+            </div>
+          </div>
+        </fieldset>
+        <p class="alert alert-danger" role="alert" data-state-rejected hidden>利用状態を変更できませんでした。</p>
+        <div class="alert alert-warning" data-state-unknown hidden>
+          <p class="mb-2" role="alert">利用状態を変更できたか確認できませんでした。一覧を再読み込みして状態を確認してください。</p>
+          <button type="button" class="btn btn-sm btn-outline-secondary" data-reload-state>
+            入力を破棄して一覧を再読み込み
+          </button>
+        </div>
+        <p class="alert alert-danger" role="alert" data-save-error hidden>
+          保存できませんでした。時間をおいて、もう一度保存してください。
+        </p>
+        <p class="alert alert-danger" role="alert" data-department-save-error hidden>
+          保存できませんでした。所属部署を確認するため、一覧を再読み込みしてください。
+        </p>
+        <p class="alert alert-info" role="status" data-no-change hidden>内容が変更されていません。</p>
+        <div class="d-flex gap-2">
+          <button type="submit" class="btn btn-primary" data-save data-updating-label="更新中…" disabled>保存</button>
+          <button type="button" class="btn btn-outline-secondary" data-request-close>キャンセル</button>
+        </div>
+      </form>
+      <dialog
+        class="rounded border bg-body text-body p-4 shadow"
+        id="user-profile-state-confirmation"
+        aria-labelledby="user-profile-state-confirmation-title"
+        aria-describedby="user-profile-state-confirmation-description"
+      >
+        <h2 class="fs-5 text-break" id="user-profile-state-confirmation-title"><span data-state-target></span>の利用状態を変更しますか？</h2>
+        <p id="user-profile-state-confirmation-description">未保存の名簿の変更は破棄されます。</p>
+        <div class="d-flex justify-content-end gap-2">
+          <button type="button" class="btn btn-outline-secondary" data-cancel-state-change>キャンセル</button>
+          <button type="button" class="btn btn-danger" data-confirm-state-change disabled>変更</button>
+        </div>
+      </dialog>
+    </div>
+  </div>
+
+  <div
+    class="modal fade"
+    id="user-profile-discard-confirmation"
+    tabindex="-1"
+    aria-labelledby="user-profile-discard-title"
+    aria-describedby="user-profile-discard-description"
+    data-bs-backdrop="static"
+    data-bs-keyboard="false"
+  >
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 class="modal-title fs-5" id="user-profile-discard-title">編集をやめますか？</h2>
+        </div>
+        <div class="modal-body">
+          <p id="user-profile-discard-description" class="mb-0">入力中の内容がある場合は破棄されます。</p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-continue>編集を続ける</button>
+          <button type="button" class="btn btn-danger" data-discard>破棄して閉じる</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</BaseLayout>
+
+<script>
+  import { Modal, Offcanvas } from "bootstrap";
+  import { TabulatorFull as Tabulator } from "tabulator-tables";
+
+  import { createSupabaseBrowserClient } from "../../lib/supabase/client.ts";
+  import { loadDepartmentList, type ListFields as DepartmentListFields } from "../../features/departments/client.ts";
+  import {
+    canChangeAccessState,
+    filterList,
+    getAccessStateTargetLabel,
+    loadUserProfilePage,
+    resolveDepartmentPaths,
+    sortList,
+    updateAccessState,
+    updateUserProfile,
+    type AccessStateFields,
+    type AccessStateTarget,
+    type ListFields,
+    type ListKind,
+    type UserProfileWithDepartment,
+  } from "../../features/user-profiles/client.ts";
+
+  type ListState = "loading" | "success" | "error" | "auth-error";
+
+  const section = document.querySelector<HTMLElement>("#user-profile-list")!;
+  const listButtons = section.querySelectorAll<HTMLButtonElement>("[data-list]");
+  const loadingStatus = section.querySelector<HTMLElement>("[data-loading]")!;
+  const loadError = section.querySelector<HTMLElement>("[data-load-error]")!;
+  const retryButton = section.querySelector<HTMLButtonElement>("[data-retry]")!;
+  const authError = section.querySelector<HTMLElement>("[data-auth-error]")!;
+  const tableElement = section.querySelector<HTMLElement>("[data-table]")!;
+  const pagination = section.querySelector<HTMLElement>("[data-pagination]")!;
+  const totalCountText = pagination.querySelector<HTMLElement>("[data-total-count]")!;
+  const rangeText = pagination.querySelector<HTMLElement>("[data-range]")!;
+  const currentPageText = pagination.querySelector<HTMLElement>("[data-current-page]")!;
+  const totalPagesText = pagination.querySelector<HTMLElement>("[data-total-pages]")!;
+  const firstButton = pagination.querySelector<HTMLButtonElement>("[data-first]")!;
+  const previousButton = pagination.querySelector<HTMLButtonElement>("[data-previous]")!;
+  const nextButton = pagination.querySelector<HTMLButtonElement>("[data-next]")!;
+  const lastButton = pagination.querySelector<HTMLButtonElement>("[data-last]")!;
+
+  // 認証後のSSR HTMLから、保護対象のビュー・列・表示設定を受け取る。
+  const settings = tableElement.dataset;
+  const viewName = settings.viewName as "user_profiles_with_access";
+  const fields: ListFields = {
+    key: settings.keyField!,
+    label: settings.labelField!,
+    email: settings.emailField!,
+    order: settings.orderField!,
+    departmentKey: settings.departmentField!,
+    active: settings.activeField!,
+  };
+  const columns = Object.values(fields).join(",");
+  const departmentSortField = settings.departmentSortField!;
+  const departmentTableName = settings.departmentTableName as "departments";
+  const departmentFields: DepartmentListFields = {
+    key: settings.departmentKeyField as DepartmentListFields["key"],
+    label: settings.departmentLabelField as DepartmentListFields["label"],
+    parentKey: settings.departmentParentField as DepartmentListFields["parentKey"],
+    order: settings.departmentOrderField as DepartmentListFields["order"],
+  };
+  const departmentColumns = Object.values(departmentFields).join(",");
+  const pageSize = Number(settings.pageSize);
+  // 保存先は名簿テーブル。一覧用のビューは閲覧専用。
+  const tableName = settings.tableName as "user_profiles";
+
+  const reloadButton = section.querySelector<HTMLButtonElement>("[data-reload]")!;
+  const loadErrorMessage = loadError.querySelector<HTMLElement>("[data-load-error-message]")!;
+  const saveSuccess = section.querySelector<HTMLElement>("[data-save-success]")!;
+  const stateSuccess = section.querySelector<HTMLElement>("[data-state-success]")!;
+  const stateRefreshError = section.querySelector<HTMLElement>("[data-state-refresh-error]")!;
+  const panel = document.querySelector<HTMLElement>("#user-profile-edit-panel")!;
+  const currentUserId = panel.dataset.currentUserId;
+  const accessTableName = panel.dataset.accessTableName as "user_access";
+  const accessFields: AccessStateFields = {
+    key: panel.dataset.accessKeyField as AccessStateFields["key"],
+    active: panel.dataset.accessActiveField as AccessStateFields["active"],
+  };
+  const form = panel.querySelector<HTMLFormElement>("[data-form]")!;
+  const formStatus = panel.querySelector<HTMLElement>("[data-form-status]")!;
+  const inputs = form.querySelector<HTMLFieldSetElement>("[data-inputs]")!;
+  const keyInput = form.querySelector<HTMLInputElement>("[data-key]")!;
+  const emailInput = form.querySelector<HTMLInputElement>("[data-email]")!;
+  const labelInput = form.querySelector<HTMLInputElement>("[data-label]")!;
+  const orderInput = form.querySelector<HTMLInputElement>("[data-order]")!;
+  const departmentInput = form.querySelector<HTMLSelectElement>("[data-department]")!;
+  const stateInput = form.querySelector<HTMLInputElement>("[data-state]")!;
+  const stateButton = form.querySelector<HTMLButtonElement>("[data-open-state-confirmation]")!;
+  const stateConfirmation = panel.querySelector<HTMLDialogElement>("#user-profile-state-confirmation")!;
+  const stateTarget = stateConfirmation.querySelector<HTMLElement>("[data-state-target]")!;
+  const cancelStateChange = stateConfirmation.querySelector<HTMLButtonElement>("[data-cancel-state-change]")!;
+  const confirmStateChange = stateConfirmation.querySelector<HTMLButtonElement>("[data-confirm-state-change]")!;
+  const stateRejected = form.querySelector<HTMLElement>("[data-state-rejected]")!;
+  const stateUnknown = form.querySelector<HTMLElement>("[data-state-unknown]")!;
+  const reloadState = form.querySelector<HTMLButtonElement>("[data-reload-state]")!;
+  const saveError = form.querySelector<HTMLElement>("[data-save-error]")!;
+  const departmentSaveError = form.querySelector<HTMLElement>("[data-department-save-error]")!;
+  const noChange = form.querySelector<HTMLElement>("[data-no-change]")!;
+  const saveButton = form.querySelector<HTMLButtonElement>("[data-save]")!;
+  const saveButtonLabel = saveButton.textContent!;
+  const closeButtons = panel.querySelectorAll<HTMLButtonElement>("[data-request-close]");
+  const confirmationElement = document.querySelector<HTMLElement>("#user-profile-discard-confirmation")!;
+  const continueButton = confirmationElement.querySelector<HTMLButtonElement>("[data-continue]")!;
+  const discardButton = confirmationElement.querySelector<HTMLButtonElement>("[data-discard]")!;
+
+  const supabase = createSupabaseBrowserClient();
+  const offcanvas = Offcanvas.getOrCreateInstance(panel);
+  const confirmation = Modal.getOrCreateInstance(confirmationElement);
+  // 表示中の行の取得値を保持し、編集対象の特定と変更の有無の判定に使う。
+  const loadedRows = new Map<string, UserProfileWithDepartment>();
+  const unknownAccessKeys = new Set<string>();
+  const departmentListRequest = new AbortController();
+  let departmentPaths: ReadonlyMap<number, string> | undefined;
+  let selectedRow: UserProfileWithDepartment | undefined;
+  let stateChangeTarget: AccessStateTarget | undefined;
+  let saving = false;
+  let saveGeneration = 0;
+  let discardAfterConfirmation = false;
+  let listAfterDiscard: { page: number; kind: ListKind } | undefined;
+  let listKind: ListKind = "normal";
+  let listState: ListState = "loading";
+  let loading = false;
+  let loadGeneration = 0;
+  let currentPage = 1;
+  let totalCount = 0;
+  let totalPages = 1;
+
+  // 文字列はplaintextで表示し、HTMLとして解釈させない。
+  const table = new Tabulator(tableElement, {
+    data: [],
+    index: "key",
+    layout: "fitColumns",
+    placeholder: settings.emptyMessage!,
+    selectableRows: 1,
+    selectableRowsPersistence: false,
+    columnDefaults: { headerSort: false, formatter: "plaintext" },
+    columns: [
+      { title: settings.keyTitle!, field: "key", width: 330 },
+      { title: settings.labelTitle!, field: "label", minWidth: 160 },
+      { title: settings.emailTitle!, field: "email", minWidth: 220 },
+      { title: settings.orderTitle!, field: "order", width: 90, hozAlign: "right", headerHozAlign: "right" },
+      { title: settings.departmentTitle!, field: "departmentPath", minWidth: 220 },
+      { title: settings.stateTitle!, field: "state", width: 120 },
+    ],
+  });
+
+  function stateLabel(active: boolean | null) {
+    if (active === null) return settings.missingLabel!;
+    return active ? settings.activeLabel! : settings.inactiveLabel!;
+  }
+
+  function toDisplayRow(row: UserProfileWithDepartment) {
+    return {
+      key: row.key,
+      label: row.label ?? settings.unsetLabel!,
+      email: row.email ?? "",
+      order: row.order === null ? "" : String(row.order),
+      departmentPath: row.departmentPath,
+      state: stateLabel(row.active),
+    };
+  }
+
+  function updateControls() {
+    for (const button of listButtons) {
+      const selected = button.dataset.list === listKind;
+      button.classList.toggle("active", selected);
+      button.setAttribute("aria-pressed", String(selected));
+      button.disabled = loading || listState === "auth-error";
+    }
+    reloadButton.disabled = loading || listState === "auth-error";
+
+    const first = totalCount === 0 ? 0 : (currentPage - 1) * pageSize + 1;
+    const last = Math.min(currentPage * pageSize, totalCount);
+    totalCountText.textContent = String(totalCount);
+    rangeText.textContent = totalCount === 0 ? "0件" : `${first}～${last}件目`;
+    currentPageText.textContent = String(currentPage);
+    totalPagesText.textContent = String(totalPages);
+
+    const disabled = loading || listState !== "success" || totalCount === 0;
+    firstButton.disabled = disabled || currentPage <= 1;
+    previousButton.disabled = disabled || currentPage <= 1;
+    nextButton.disabled = disabled || currentPage >= totalPages;
+    lastButton.disabled = disabled || currentPage >= totalPages;
+  }
+
+  function showState(state: ListState) {
+    listState = state;
+    loadingStatus.hidden = state !== "loading";
+    loadError.hidden = state !== "error";
+    authError.hidden = state !== "auth-error";
+    tableElement.hidden = state !== "success";
+    pagination.hidden = state !== "success";
+    tableElement.setAttribute("aria-busy", String(state === "loading"));
+    updateControls();
+  }
+
+  function clearFormMessages() {
+    for (const input of [labelInput, orderInput, departmentInput]) {
+      input.classList.remove("is-invalid");
+      input.removeAttribute("aria-invalid");
+    }
+    saveError.hidden = true;
+    departmentSaveError.hidden = true;
+    noChange.hidden = true;
+  }
+
+  // 保存中は入力と閉じる操作を止め、重複保存を防ぐ。
+  function setSaving(value: boolean) {
+    saving = value;
+    inputs.disabled = value;
+    saveButton.disabled = value || departmentPaths === undefined;
+    const stateIsUnknown = selectedRow !== undefined && unknownAccessKeys.has(selectedRow.key);
+    stateButton.disabled = value || stateIsUnknown || !canChangeAccessState(currentUserId, selectedRow);
+    stateUnknown.hidden = !stateIsUnknown;
+    reloadState.disabled = value;
+    saveButton.textContent = value ? saveButton.dataset.updatingLabel! : saveButtonLabel;
+    formStatus.textContent = value ? formStatus.dataset.updatingStatus! : formStatus.dataset.editStatus!;
+    form.setAttribute("aria-busy", String(value));
+    for (const button of closeButtons) button.disabled = value;
+  }
+
+  // パネルを閉じて、行の選択と入力欄の値を消す。
+  function closePanel() {
+    selectedRow = undefined;
+    stateChangeTarget = undefined;
+    discardAfterConfirmation = false;
+    listAfterDiscard = undefined;
+    table.deselectRow();
+    for (const input of [keyInput, emailInput, labelInput, orderInput, stateInput]) input.value = "";
+    departmentInput.selectedIndex = -1;
+    clearFormMessages();
+    stateRejected.hidden = true;
+    setSaving(false);
+    stateConfirmation.close();
+    stateTarget.textContent = "";
+    confirmation.hide();
+    offcanvas.hide();
+  }
+
+  function openPanel(row: UserProfileWithDepartment) {
+    selectedRow = row;
+    keyInput.value = row.key;
+    emailInput.value = row.email ?? "";
+    labelInput.value = row.label ?? "";
+    orderInput.value = row.order === null ? "" : String(row.order);
+    departmentInput.value = row.departmentKey === null ? "" : String(row.departmentKey);
+    stateInput.value = stateLabel(row.active);
+    saveSuccess.hidden = true;
+    stateSuccess.hidden = true;
+    stateRejected.hidden = true;
+    clearFormMessages();
+    setSaving(false);
+    offcanvas.show();
+  }
+
+  function clearDepartmentOptions() {
+    departmentPaths = undefined;
+    departmentInput.replaceChildren();
+  }
+
+  // 認証切れでは名簿の表示と入力を消し、遅れて届く応答も反映しない。
+  function requireLogin() {
+    loadGeneration += 1;
+    saveGeneration += 1;
+    departmentListRequest.abort();
+    loading = false;
+    totalCount = 0;
+    loadedRows.clear();
+    unknownAccessKeys.clear();
+    clearDepartmentOptions();
+    closePanel();
+    saveSuccess.hidden = true;
+    stateSuccess.hidden = true;
+    stateRefreshError.hidden = true;
+    void table.clearData();
+    showState("auth-error");
+  }
+
+  function showListError(message: string) {
+    loadErrorMessage.textContent = message;
+    loading = false;
+    showState("error");
+  }
+
+  async function loadList(requestedPage: number, kind = listKind) {
+    if (loading || saving || listState === "auth-error") return;
+
+    loading = true;
+    const generation = ++loadGeneration;
+    if (listKind !== kind) currentPage = 1;
+    listKind = kind;
+    loadedRows.clear();
+    clearDepartmentOptions();
+    closePanel();
+    saveSuccess.hidden = true;
+    stateSuccess.hidden = true;
+    stateRefreshError.hidden = true;
+    loadErrorMessage.textContent = loadErrorMessage.dataset.loadMessage!;
+    showState("loading");
+
+    try {
+      // 取得中や取得失敗時に、前の一覧の行を残さない。
+      await table.clearData();
+      if (generation !== loadGeneration) return;
+
+      const result = await loadUserProfilePage(
+        requestedPage,
+        pageSize,
+        kind,
+        fields,
+        (from, to) => sortList(
+          filterList(supabase.from(viewName).select(columns, { count: "exact" }), kind, fields),
+          fields,
+          departmentSortField,
+        ).range(from, to),
+        () => filterList(
+          supabase.from(viewName).select(fields.key, { count: "exact", head: true }),
+          kind,
+          fields,
+        ),
+      );
+      if (generation !== loadGeneration) return;
+
+      // 成功以外を先に除くと、以降は一覧の行と件数を持つ結果として扱える。
+      if (result.kind !== "success") {
+        if (result.kind === "auth-error") {
+          requireLogin();
+        } else {
+          showListError(loadErrorMessage.dataset.loadMessage!);
+        }
+        return;
+      }
+
+      const departments = await loadDepartmentList(
+        (offset) => supabase.from(departmentTableName)
+          .select(departmentColumns, { count: "exact" })
+          .order(departmentFields.key, { ascending: true })
+          .range(offset, offset + 999)
+          .abortSignal(departmentListRequest.signal),
+        departmentFields,
+      );
+      if (generation !== loadGeneration) return;
+
+      if (departments.kind !== "success") {
+        if (departments.kind === "auth-error") {
+          requireLogin();
+        } else {
+          showListError(loadErrorMessage.dataset.departmentLoadMessage!);
+        }
+        return;
+      }
+
+      const rows = resolveDepartmentPaths(result.rows, departments.options, settings.unassignedLabel!);
+      if (rows === null) {
+        showListError(loadErrorMessage.dataset.departmentMissingMessage!);
+        return;
+      }
+
+      await table.setData(rows.map(toDisplayRow));
+      if (generation !== loadGeneration) {
+        await table.clearData();
+        return;
+      }
+      for (const row of rows) loadedRows.set(row.key, row);
+      departmentInput.add(new Option(settings.unassignedLabel!, ""));
+      for (const { key, path } of departments.options) {
+        departmentInput.add(new Option(path, String(key)));
+      }
+      departmentPaths = new Map(departments.options.map(({ key, path }) => [key, path]));
+
+      currentPage = result.page;
+      totalCount = result.totalCount;
+      totalPages = result.totalPages;
+      loading = false;
+      showState("success");
+      table.redraw(true);
+      for (const row of rows) unknownAccessKeys.delete(row.key);
+      return true;
+    } catch {
+      if (generation !== loadGeneration) return;
+      showListError(loadErrorMessage.dataset.loadMessage!);
+    }
+  }
+
+  function requestListLoad(page: number, kind = listKind) {
+    if (loading || saving || listState === "auth-error") return;
+    if (selectedRow && unknownAccessKeys.has(selectedRow.key)) {
+      listAfterDiscard = { page, kind };
+      confirmation.show();
+      return;
+    }
+    void loadList(page, kind);
+  }
+
+  table.on("rowSelectionChanged", (selectedData: { key: string }[]) => {
+    if (saving || loading || listState !== "success") return;
+    const row = selectedData[0] && loadedRows.get(selectedData[0].key);
+    if (row) openPanel(row);
+  });
+
+  // 保存結果などを画面に反映できない場合は一覧を隠し、再読み込みで状態を確認してもらう。
+  async function showReloadRequired(message: string) {
+    const generation = saveGeneration;
+    loadedRows.clear();
+    clearDepartmentOptions();
+    closePanel();
+    await table.clearData();
+    if (generation !== saveGeneration) return;
+    loadErrorMessage.textContent = message;
+    showState("error");
+  }
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const selected = selectedRow;
+    const departments = departmentPaths;
+    if (!selected || !departments || saving || listState !== "success") return;
+
+    clearFormMessages();
+    const input = {
+      label: labelInput.value,
+      order: orderInput.value,
+      orderBadInput: orderInput.validity.badInput,
+      department: departmentInput.selectedIndex < 0 ? null : departmentInput.value,
+    };
+    const generation = ++saveGeneration;
+    setSaving(true);
+
+    const result = await updateUserProfile(selected, input, fields, departments, (payload) =>
+      supabase.from(tableName).update(payload));
+    if (generation !== saveGeneration) return;
+    setSaving(false);
+
+    switch (result.kind) {
+      case "invalid": {
+        const checks = [
+          { element: labelInput, invalid: result.fields.label },
+          { element: orderInput, invalid: result.fields.order },
+          { element: departmentInput, invalid: result.fields.department },
+        ];
+        for (const { element, invalid } of checks) {
+          element.classList.toggle("is-invalid", invalid);
+          element.setAttribute("aria-invalid", String(invalid));
+        }
+        checks.find(({ invalid }) => invalid)?.element.focus();
+        break;
+      }
+      case "unchanged":
+        noChange.hidden = false;
+        break;
+      case "rejected":
+        saveError.hidden = false;
+        break;
+      case "department-unavailable":
+        departmentSaveError.hidden = false;
+        break;
+      case "auth-error":
+        requireLogin();
+        break;
+      case "unknown":
+        await showReloadRequired(loadErrorMessage.dataset.saveUnknownMessage!);
+        break;
+      case "confirmed": {
+        // 返された値で対象の行だけを書き換える。並び順は再読み込みで反映する。
+        const departmentPath = result.row.departmentKey === null
+          ? settings.unassignedLabel!
+          : departments.get(result.row.departmentKey);
+        if (departmentPath === undefined) {
+          await showReloadRequired(loadErrorMessage.dataset.departmentMissingMessage!);
+          if (generation === saveGeneration) saveSuccess.hidden = false;
+          break;
+        }
+        const savedRow: UserProfileWithDepartment = { ...selected, ...result.row, departmentPath };
+        try {
+          const tableRow = table.getRows().find((row) => row.getData().key === savedRow.key);
+          if (!tableRow) throw new Error("row not found");
+          await tableRow.update(toDisplayRow(savedRow));
+        } catch {
+          // DBには保存済みのため再保存はさせず、一覧の再読み込みを案内する。
+          await showReloadRequired(loadErrorMessage.dataset.loadMessage!);
+          if (generation === saveGeneration) saveSuccess.hidden = false;
+          break;
+        }
+        if (generation !== saveGeneration) return;
+        loadedRows.set(savedRow.key, savedRow);
+        closePanel();
+        saveSuccess.hidden = false;
+        break;
+      }
+    }
+  });
+
+  // 閉じる・キャンセルでは、入力を破棄する前に確認する。
+  for (const button of closeButtons) {
+    button.addEventListener("click", () => {
+      if (!saving) confirmation.show();
+    });
+  }
+  continueButton.addEventListener("click", () => confirmation.hide());
+  discardButton.addEventListener("click", () => {
+    discardAfterConfirmation = true;
+    confirmation.hide();
+  });
+  confirmationElement.addEventListener("hidden.bs.modal", () => {
+    const reload = listAfterDiscard;
+    listAfterDiscard = undefined;
+    if (!discardAfterConfirmation) return;
+    closePanel();
+    if (reload) void loadList(reload.page, reload.kind);
+  });
+  stateButton.addEventListener("click", () => {
+    const row = selectedRow;
+    if (stateButton.disabled || stateConfirmation.open || !canChangeAccessState(currentUserId, row)) return;
+    stateChangeTarget = { key: row.key, active: row.active };
+    stateRejected.hidden = true;
+    stateTarget.textContent = getAccessStateTargetLabel(row);
+    confirmStateChange.disabled = false;
+    stateConfirmation.showModal();
+  });
+  cancelStateChange.addEventListener("click", () => stateConfirmation.close());
+  confirmStateChange.addEventListener("click", async () => {
+    const target = stateChangeTarget;
+    const row = selectedRow;
+    if (!stateConfirmation.open || !target || saving || loading || listState !== "success" ||
+      !canChangeAccessState(currentUserId, row) || row.key !== target.key || row.active !== target.active ||
+      unknownAccessKeys.has(target.key)) return;
+
+    stateChangeTarget = undefined;
+    confirmStateChange.disabled = true;
+    const generation = ++saveGeneration;
+    setSaving(true);
+    stateConfirmation.close();
+
+    const result = await updateAccessState(target, accessFields, (payload) =>
+      supabase.from(accessTableName).update(payload));
+    if (generation !== saveGeneration) return;
+    if (result.kind === "auth-error") {
+      requireLogin();
+      return;
+    }
+    if (result.kind === "unknown") unknownAccessKeys.add(target.key);
+    setSaving(false);
+    if (result.kind === "rejected") stateRejected.hidden = false;
+    if (result.kind !== "confirmed") return;
+
+    // 変更の確認と、変更後の一覧を表示できたかは別に判断する。
+    const reloadGeneration = loadGeneration + 1;
+    const refreshed = await loadList(currentPage);
+    if (generation !== saveGeneration || reloadGeneration !== loadGeneration) return;
+    stateSuccess.hidden = !refreshed;
+    stateRefreshError.hidden = refreshed === true;
+  });
+  reloadState.addEventListener("click", () => requestListLoad(currentPage));
+  labelInput.addEventListener("input", clearFormMessages);
+  orderInput.addEventListener("input", clearFormMessages);
+  departmentInput.addEventListener("change", clearFormMessages);
+  reloadButton.addEventListener("click", () => requestListLoad(currentPage));
+
+  for (const button of listButtons) {
+    button.addEventListener("click", () => {
+      const kind = button.dataset.list as ListKind;
+      if (kind === listKind) return;
+
+      // 一覧を切り替えた場合は、常に1ページ目から表示する。
+      requestListLoad(1, kind);
+    });
+  }
+  firstButton.addEventListener("click", () => requestListLoad(1));
+  previousButton.addEventListener("click", () => requestListLoad(currentPage - 1));
+  nextButton.addEventListener("click", () => requestListLoad(currentPage + 1));
+  lastButton.addEventListener("click", () => requestListLoad(totalPages));
+  retryButton.addEventListener("click", () => requestListLoad(currentPage));
+
+  supabase.auth.onAuthStateChange((event) => {
+    if (event === "SIGNED_OUT") requireLogin();
+  });
+
+  // Tabulatorの初期化完了後にだけ、最初の一覧取得を開始する。
+  table.on("tableBuilt", () => void loadList(1));
+</script>

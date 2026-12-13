@@ -1,0 +1,34 @@
+supabase/.temp/
+.wrangler/
+
+# ローカルの接続先（見本だけを公開する）
+.dev.vars*
+!.dev.vars.example
+
+# 基盤環境の変更前バックアップや流用箇所の削除など
+.bakup/
+SQL-old/
+
+# build output
+dist/
+# generated types
+.astro/
+
+# dependencies
+node_modules/
+
+# logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+
+# environment variables
+.env*
+
+# macOS-specific files
+.DS_Store
+
+# jetbrains setting folder
+.idea/

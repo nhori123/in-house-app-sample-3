@@ -1,0 +1,4 @@
+# このファイルを.dev.varsへコピーし、Supabaseプロジェクトの値を設定してください。
+# .dev.varsはGitへコミットせず、内容を報告やスクリーンショットで共有しないでください。
+PUBLIC_SUPABASE_URL=
+PUBLIC_SUPABASE_PUBLISHABLE_KEY=

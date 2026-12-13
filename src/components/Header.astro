@@ -1,0 +1,116 @@
+---
+import ThemeToggle from "./ThemeToggle.astro";
+import { SITE_TITLE } from "../consts.ts";
+import { APP_ROUTES } from "../routes.ts";
+---
+
+<header class="my-3 p-3 border-bottom">
+  <!-- タイトル：左、操作：右 -->
+  <div class="d-flex flex-column-reverse flex-md-row justify-content-between align-items-start align-items-md-center gap-2 mb-2">
+    <h1 class="fs-1 m-0">
+      <button
+        type="button"
+        class="navbar-brand d-inline-flex align-items-center border-0 bg-transparent p-0 text-start"
+        id="open-navigation-panel"
+        aria-controls="navigation-panel"
+        aria-expanded="false"
+        aria-label="ナビゲーションを開く"
+      >
+        <img src="/logo.webp" alt="Logo" width="40" class="d-inline-block align-text-top me-2" />
+        <span class="fs-1">{SITE_TITLE}</span>
+      </button>
+    </h1>
+		<div class="d-flex align-items-center gap-2 align-self-end align-self-md-auto">
+			<ThemeToggle />
+			<form method="POST" action={APP_ROUTES.authLogout} class="m-0">
+				<button type="submit" class="btn btn-sm btn-outline-secondary">
+					Logout
+				</button>
+			</form>
+		</div>
+	</div>
+</header>
+
+<div
+  class="offcanvas offcanvas-start"
+  tabindex="-1"
+  id="navigation-panel"
+  aria-labelledby="navigation-panel-title"
+  data-bs-scroll="true"
+>
+  <div class="offcanvas-header">
+    <h2 class="offcanvas-title fs-5" id="navigation-panel-title">ナビゲーション</h2>
+    <button type="button" class="btn-close" id="close-navigation-panel" aria-label="閉じる"></button>
+  </div>
+  <div class="offcanvas-body">
+    <nav class="nav flex-column" aria-label="メインナビゲーション">
+      <section class="mb-4">
+        <h3 class="fs-6 fw-bold text-secondary px-3">
+          デモメニュー
+        </h3>
+        <div class="nav flex-column">
+          <a class="nav-link" href={APP_ROUTES.dashboard}>dashboard</a>
+          <a class="nav-link" href={APP_ROUTES.sample}>Sample</a>
+          <a class="nav-link" href="#">menu3</a>
+        </div>
+      </section>
+      <section class="mb-4">
+        <h3 class="fs-6 fw-bold text-secondary px-3">
+          メニューA
+        </h3>
+        <div class="nav flex-column">
+          <a class="nav-link" href="#">menu1</a>
+          <a class="nav-link" href="#">menu2</a>
+          <a class="nav-link" href="#">menu3</a>
+          <a class="nav-link" href="#">menu4</a>
+          <a class="nav-link" href="#">menu5</a>
+        </div>
+      </section>
+      <section class="mb-4">
+        <h3 class="fs-6 fw-bold text-secondary px-3">
+          メニューB
+        </h3>
+        <div class="nav flex-column">
+          <a class="nav-link" href="#">menu1</a>
+          <a class="nav-link" href="#">menu2</a>
+          <a class="nav-link" href="#">menu3</a>
+          <a class="nav-link" href="#">menu4</a>
+          <a class="nav-link" href="#">menu5</a>
+        </div>
+      </section>
+      <section class="mb-4">
+        <h3 class="fs-6 fw-bold text-secondary px-3">
+          管理メニュー
+        </h3>
+        <div class="nav flex-column">
+          <a class="nav-link" href={APP_ROUTES.userProfiles}>ユーザー管理</a>
+          <a class="nav-link" href={APP_ROUTES.departments}>部署管理</a>
+          <a class="nav-link" href="#">menu3</a>
+          <a class="nav-link" href="#">menu4</a>
+          <a class="nav-link" href="#">menu5</a>
+        </div>
+      </section>
+    </nav>
+  </div>
+</div>
+
+<script>
+  import { Offcanvas } from "bootstrap";
+
+  const navigationPanel = document.querySelector<HTMLElement>("#navigation-panel");
+  const openButton = document.querySelector<HTMLButtonElement>("#open-navigation-panel");
+  const closeButton = document.querySelector<HTMLButtonElement>("#close-navigation-panel");
+
+  if (navigationPanel && openButton && closeButton) {
+    const offcanvas = Offcanvas.getOrCreateInstance(navigationPanel);
+
+    openButton.addEventListener("click", () => offcanvas.show());
+    closeButton.addEventListener("click", () => offcanvas.hide());
+    navigationPanel.addEventListener("show.bs.offcanvas", () => {
+      openButton.setAttribute("aria-expanded", "true");
+    });
+    navigationPanel.addEventListener("hidden.bs.offcanvas", () => {
+      openButton.setAttribute("aria-expanded", "false");
+    });
+  }
+</script>
